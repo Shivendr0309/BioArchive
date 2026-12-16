@@ -116,7 +116,7 @@ const createBlog = async (req, res) => {
     // The database record now owns this asset; do not remove it if a later
     // response-population step fails.
     uploadedImagePublicId = undefined;
-    await blog.populate("author", "name email avatar");
+    await blog.populate("author", "name avatar");
 
     res.status(201).json({
       success: true,
@@ -232,7 +232,7 @@ const searchFilter = {
 
     // Fetch blogs
     const blogs = await Blog.find(searchFilter)
-      .populate("author", "name email")
+      .populate("author", "name avatar")
       .sort(sortOption)
       .skip(skip)
       .limit(limit);
@@ -292,7 +292,7 @@ const getBlogById = async (req, res) => {
       { _id: req.params.id, status: "published" },
       { $inc: { views: 1 } },
       { new: true }
-    ).populate("author", "name email");
+    ).populate("author", "name avatar");
 
     if (!blog) {
       return res.status(404).json({
@@ -321,7 +321,7 @@ const getMyBlogById = async (req, res) => {
     const blog = await Blog.findOne({
       _id: req.params.id,
       author: req.user._id,
-    }).populate("author", "name email");
+    }).populate("author", "name avatar");
 
     if (!blog) {
       return res.status(404).json({
@@ -465,7 +465,7 @@ const getMyBlogs = async (req, res) => {
     const blogs = await Blog.find({
       author: req.user._id,
     })
-      .populate("author", "name email")
+      .populate("author", "name avatar")
       .sort({ createdAt: -1 });
 
     res.status(200).json({
@@ -491,7 +491,7 @@ const getBlogsByUser = async (req, res) => {
       author: req.params.userId,
       status: "published",
     })
-      .populate("author", "name email")
+      .populate("author", "name avatar")
       .sort({ createdAt: -1 });
 
     res.status(200).json({
