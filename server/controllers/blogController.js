@@ -82,7 +82,7 @@ const getAllBlogs = async (req, res) => {
     const rawLimit = req.query.limit ?? "10";
 
     const isPositiveInteger = (value) =>
-      typeof value === "string" && /^\\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
+      typeof value === "string" && /^[0-9]+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
 
     if (!isPositiveInteger(rawPage) || !isPositiveInteger(rawLimit)) {
       return res.status(400).json({
