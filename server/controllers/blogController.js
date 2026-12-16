@@ -95,7 +95,6 @@ const createBlog = async (req, res) => {
       const result = await cloudinary.uploader.upload(req.file.path, {
         folder: "BioArchive/Blogs",
         resource_type: "image",
-        allowed_formats: ["jpg", "jpeg", "png", "webp"],
       });
 
       imageUrl = result.secure_url;
