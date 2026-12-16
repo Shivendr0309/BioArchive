@@ -18,6 +18,18 @@ const createProfile = async (req, res) => {
       avatar,
     } = req.body;
 
+    if (bio !== undefined && (typeof bio !== "string" || bio.trim().length > 500)) {
+      return res.status(400).json({ success: false, message: "Bio must be 500 characters or fewer" });
+    }
+    for (const [field, value] of Object.entries({ github, linkedin, twitter, website })) {
+      if (value !== undefined && value !== "" && !isSafeHttpUrl(value)) {
+        return res.status(400).json({ success: false, message: `${field} must be a valid HTTP or HTTPS URL` });
+      }
+    }
+    if (avatar !== undefined && avatar !== "" && !isSafeHttpUrl(avatar)) {
+      return res.status(400).json({ success: false, message: "Avatar must be a valid HTTP or HTTPS URL" });
+    }
+
     const existingProfile =
       await Profile.findOne({
         user: req.user._id,
@@ -116,6 +128,7 @@ const isSafeHttpUrl = (value) => {
 const updateProfile = async (req, res) => {
   const tempFiles = Object.values(req.files || {}).flat();
   const newlyUploadedPublicIds = [];
+  let profileSaved = false;
 
   try {
     const allowedFields = ["bio", "github", "linkedin", "twitter", "website"];
@@ -159,6 +172,7 @@ const updateProfile = async (req, res) => {
 
     Object.assign(profile, profileUpdates);
     await profile.save();
+    profileSaved = true;
 
     // Delete previous images only after the new profile data is safely saved.
     for (const publicId of [oldAvatarPublicId, oldBannerPublicId]) {
@@ -176,11 +190,13 @@ const updateProfile = async (req, res) => {
       data: updatedProfile,
     });
   } catch (error) {
-    await Promise.all(newlyUploadedPublicIds.map((publicId) =>
-      cloudinary.uploader.destroy(publicId).catch((cleanupError) =>
-        console.error("New profile image cleanup failed:", cleanupError.message)
-      )
-    ));
+    if (!profileSaved) {
+      await Promise.all(newlyUploadedPublicIds.map((publicId) =>
+        cloudinary.uploader.destroy(publicId).catch((cleanupError) =>
+          console.error("New profile image cleanup failed:", cleanupError.message)
+        )
+      ));
+    }
     console.error("Profile update failed:", error.message);
     return res.status(500).json({ success: false, message: "Internal Server Error" });
   } finally {
@@ -242,10 +258,17 @@ const deleteProfile = async (req, res) => {
       });
     }
 
+    for (const publicId of [profile.avatarPublicId, profile.bannerPublicId]) {
+      if (publicId) {
+        await cloudinary.uploader.destroy(publicId).catch((error) => {
+          console.error("Profile image cleanup failed:", error.message);
+        });
+      }
+    }
+
     res.status(200).json({
       success: true,
-      message:
-        "Profile deleted successfully",
+      message: "Profile deleted successfully",
     });
   } catch (error) {
     console.error(error);
@@ -339,7 +362,7 @@ const getBookmarks = async (
       match: { status: "published" },
       populate: {
         path: "author",
-        select: "name email",
+        select: "name",
       },
     });
 
