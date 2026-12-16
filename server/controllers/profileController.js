@@ -437,7 +437,7 @@ const getReadingHistory = async (
       match: { status: "published" },
       populate: {
         path: "author",
-        select: "name email",
+        select: "name",
       },
     });
 
