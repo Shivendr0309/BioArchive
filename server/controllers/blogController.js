@@ -125,8 +125,6 @@ const getAllBlogs = async (req, res) => {
       .map((char) => regexCharacters.includes(char) ? String.fromCharCode(92) + char : char)
       .join("");
 
-const searchFilter = {");
-
 const searchFilter = {
   status: "published",
 
