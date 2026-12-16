@@ -100,127 +100,96 @@ const getMyProfile = async (req, res) => {
 };
 
 // ==========================
-// Update Profile
+ // Update Profile
 // ==========================
 
-const updateProfile = async (req, res) => {
+const isSafeHttpUrl = (value) => {
+  if (typeof value !== "string" || value.length > 500) return false;
   try {
-    let profile = await Profile.findOne({
-      user: req.user._id,
-    });
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+};
 
-    // Auto-create profile if it doesn't exist
-    if (!profile) {
-      profile = await Profile.create({
-        user: req.user._id,
-      });
-    }
+const updateProfile = async (req, res) => {
+  const tempFiles = Object.values(req.files || {}).flat();
+  const newlyUploadedPublicIds = [];
 
-    // Update text fields
-    const fields = [
-      "bio",
-      "github",
-      "linkedin",
-      "twitter",
-      "website",
-    ];
+  try {
+    const allowedFields = ["bio", "github", "linkedin", "twitter", "website"];
+    const profileUpdates = {};
 
-    fields.forEach((field) => {
-      if (req.body[field] !== undefined) {
-        profile[field] = req.body[field];
+    for (const field of allowedFields) {
+      if (req.body?.[field] === undefined) continue;
+      const value = req.body[field];
+      if (typeof value !== "string") {
+        return res.status(400).json({ success: false, message: `${field} must be a string` });
       }
-    });
-
-    // ==========================
-    // Avatar Upload
-    // ==========================
-
-    if (
-      req.files &&
-      req.files.avatar &&
-      req.files.avatar.length > 0
-    ) {
-      const avatarFile = req.files.avatar[0];
-
-try {
-  const ping = await cloudinary.api.ping();
-  console.log("Cloudinary ping:", ping);
-} catch (err) {
-  console.log("Cloudinary ping failed:", err.message);
-}
-      const result = await cloudinary.uploader.upload(
-  avatarFile.path,
-  {
-    folder: "BioArchive/Profile/Avatar",
-  }
-);
-
-profile.avatar = result.secure_url;
-
-await fs.remove(avatarFile.path);
+      const trimmed = value.trim();
+      const maxLength = field === "bio" ? 500 : 500;
+      if (trimmed.length > maxLength) {
+        return res.status(400).json({ success: false, message: `${field} must be ${maxLength} characters or fewer` });
+      }
+      if (["github", "linkedin", "twitter", "website"].includes(field) && trimmed && !isSafeHttpUrl(trimmed)) {
+        return res.status(400).json({ success: false, message: `${field} must be a valid HTTP or HTTPS URL` });
+      }
+      profileUpdates[field] = trimmed;
     }
 
-    // ==========================
-    // Banner Upload
-    // ==========================
+    let profile = await Profile.findOne({ user: req.user._id });
+    if (!profile) profile = await Profile.create({ user: req.user._id });
 
-    if (
-      req.files &&
-      req.files.banner &&
-      req.files.banner.length > 0
-    ) {
-      const bannerFile = req.files.banner[0];
+    const oldAvatarPublicId = profile.avatarPublicId;
+    const oldBannerPublicId = profile.bannerPublicId;
 
-     const result = await cloudinary.uploader.upload(
-  bannerFile.path,
-  {
-    folder: "BioArchive/Profile/Banner",
-  }
-);
+    for (const [field, folder] of [["avatar", "BioArchive/Profile/Avatar"], ["banner", "BioArchive/Profile/Banner"]]) {
+      const file = req.files?.[field]?.[0];
+      if (!file) continue;
 
-profile.banner = result.secure_url;
-
-await fs.remove(bannerFile.path);
+      const result = await cloudinary.uploader.upload(file.path, {
+        folder,
+        resource_type: "image",
+      });
+      newlyUploadedPublicIds.push(result.public_id);
+      profileUpdates[field] = result.secure_url;
+      profile[`${field}PublicId`] = result.public_id;
     }
 
+    Object.assign(profile, profileUpdates);
     await profile.save();
 
-    const updatedProfile =
-      await Profile.findById(
-        profile._id
-      ).populate(
-        "user",
-        "name email"
-      );
+    // Delete previous images only after the new profile data is safely saved.
+    for (const publicId of [oldAvatarPublicId, oldBannerPublicId]) {
+      if (publicId && !newlyUploadedPublicIds.includes(publicId)) {
+        await cloudinary.uploader.destroy(publicId).catch((error) => {
+          console.error("Old profile image cleanup failed:", error.message);
+        });
+      }
+    }
 
-    res.status(200).json({
+    const updatedProfile = await Profile.findById(profile._id).populate("user", "name");
+    return res.status(200).json({
       success: true,
-      message:
-        "Profile updated successfully",
+      message: "Profile updated successfully",
       data: updatedProfile,
     });
   } catch (error) {
-    console.error(error);
-
-    // Cleanup temporary files if upload fails
-   try {
-  if (req.files?.avatar?.[0]) {
-    await fs.remove(req.files.avatar[0].path);
-  }
-
-  if (req.files?.banner?.[0]) {
-    await fs.remove(req.files.banner[0].path);
-  }
-} catch (cleanupError) {
-  console.error(cleanupError);
-}
-
-    res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    await Promise.all(newlyUploadedPublicIds.map((publicId) =>
+      cloudinary.uploader.destroy(publicId).catch((cleanupError) =>
+        console.error("New profile image cleanup failed:", cleanupError.message)
+      )
+    ));
+    console.error("Profile update failed:", error.message);
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
+  } finally {
+    await Promise.all(tempFiles.map((file) =>
+      fs.remove(file.path).catch((error) => console.error("Temporary upload cleanup failed:", error.message))
+    ));
   }
 };
+
 // ==========================
 // Get Public Profile
 // ==========================
@@ -231,7 +200,7 @@ const getPublicProfile = async (req, res) => {
       user: req.params.userId,
     }).populate(
       "user",
-      "name email avatar"
+      "name avatar"
     );
 
     if (!profile) {
@@ -302,7 +271,7 @@ const toggleBookmark = async (
     const blog =
       await Blog.findById(blogId);
 
-    if (!blog) {
+    if (!blog || blog.status !== "published") {
       return res.status(404).json({
         success: false,
         message: "Blog not found",
@@ -367,6 +336,7 @@ const getBookmarks = async (
       req.user._id
     ).populate({
       path: "bookmarks",
+      match: { status: "published" },
       populate: {
         path: "author",
         select: "name email",
@@ -393,6 +363,9 @@ const addToReadingHistory = async (
 ) => {
   try {
     const { blogId } = req.params;
+
+    const blog = await Blog.findOne({ _id: blogId, status: "published" });
+    if (!blog) return res.status(404).json({ success: false, message: "Blog not found" });
 
     await User.findByIdAndUpdate(
       req.user._id,
@@ -438,6 +411,7 @@ const getReadingHistory = async (
       req.user._id
     ).populate({
       path: "readingHistory",
+      match: { status: "published" },
       populate: {
         path: "author",
         select: "name email",
