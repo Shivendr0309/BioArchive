@@ -1,41 +1,46 @@
 const Blog = require("../models/Blog");
 const User = require("../models/User");
 
-const getStats = async (req, res) => {
+const getStats = async (_req, res) => {
   try {
-    const totalBlogs = await Blog.countDocuments();
+    const [blogStats, totalUsers] = await Promise.all([
+      Blog.aggregate([
+        { $match: { status: "published" } },
+        {
+          $group: {
+            _id: null,
+            totalBlogs: { $sum: 1 },
+            totalLikes: {
+              $sum: {
+                $size: { $ifNull: ["$likes", []] },
+              },
+            },
+            totalViews: { $sum: { $ifNull: ["$views", 0] } },
+          },
+        },
+      ]),
+      User.countDocuments(),
+    ]);
 
-    const totalUsers = await User.countDocuments();
+    const stats = blogStats[0] || {
+      totalBlogs: 0,
+      totalLikes: 0,
+      totalViews: 0,
+    };
 
-    const blogs = await Blog.find({}, "likes views");
-
-    let totalLikes = 0;
-    let totalViews = 0;
-
-    blogs.forEach((blog) => {
-      totalLikes += blog.likes?.length || 0;
-      totalViews += blog.views || 0;
-    });
-
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       data: {
-        totalBlogs,
+        totalBlogs: stats.totalBlogs,
         totalUsers,
-        totalLikes,
-        totalViews,
+        totalLikes: stats.totalLikes,
+        totalViews: stats.totalViews,
       },
     });
   } catch (error) {
-    console.error(error);
-
-    res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    console.error("Get stats failed:", error.message);
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
   }
 };
 
-module.exports = {
-  getStats,
-};
+module.exports = { getStats };

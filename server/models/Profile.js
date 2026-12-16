@@ -44,9 +44,11 @@ const profileSchema = new mongoose.Schema(
       default: "",
     },
     banner: {
-  type: String,
-  default: "",
-},
+      type: String,
+      default: "",
+    },
+    avatarPublicId: { type: String, default: "" },
+    bannerPublicId: { type: String, default: "" },
   },
   {
     timestamps: true,

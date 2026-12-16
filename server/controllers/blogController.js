@@ -1,58 +1,123 @@
 const Blog = require("../models/Blog");
 const cloudinary = require("../config/cloudinary");
 const fs = require("fs-extra");
+
+const removeTempUpload = async (file) => {
+  if (file?.path) {
+    await fs.remove(file.path).catch((error) => {
+      console.error("Temporary upload cleanup failed:", error.message);
+    });
+  }
+};
+
+const destroyCloudinaryImage = async (publicId) => {
+  if (!publicId) return;
+
+  try {
+    await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
+  } catch (error) {
+    // A cleanup failure should not undo a successful database operation.
+    console.error("Cloudinary image cleanup failed:", error.message);
+  }
+};
+
+// Validate and normalize blog fields before writing to the database.
+const validateBlogPayload = (body, { partial = false } = {}) => {
+  const data = {};
+
+  for (const field of ["title", "content", "category"]) {
+    if (partial && body[field] === undefined) continue;
+
+    if (typeof body[field] !== "string" || !body[field].trim()) {
+      return { error: `${field} must be a non-empty string` };
+    }
+
+    data[field] = body[field].trim();
+  }
+
+  if (data.title && data.title.length > 200) {
+    return { error: "Title cannot exceed 200 characters" };
+  }
+  if (data.content && data.content.length > 100000) {
+    return { error: "Content cannot exceed 100,000 characters" };
+  }
+  if (data.category && data.category.length > 80) {
+    return { error: "Category cannot exceed 80 characters" };
+  }
+
+  if (!partial || body.status !== undefined) {
+    const status = body.status ?? "published";
+    if (!["draft", "published"].includes(status)) {
+      return { error: "Status must be either draft or published" };
+    }
+    data.status = status;
+  }
+
+  if (!partial || body.tags !== undefined) {
+    let tags = body.tags ?? [];
+    if (typeof tags === "string") {
+      try {
+        tags = JSON.parse(tags);
+      } catch {
+        return { error: "Tags must be a valid JSON array" };
+      }
+    }
+
+    if (!Array.isArray(tags) || tags.length > 10) {
+      return { error: "Tags must be an array containing no more than 10 items" };
+    }
+    if (tags.some((tag) => typeof tag !== "string" || !tag.trim() || tag.trim().length > 40)) {
+      return { error: "Each tag must be a non-empty string of at most 40 characters" };
+    }
+    data.tags = [...new Set(tags.map((tag) => tag.trim()))];
+  }
+
+  return { data };
+};
 // ==========================
 // Create Blog
 // ==========================
 const createBlog = async (req, res) => {
+  let uploadedImagePublicId;
+
   try {
-    const { title, content, category,status="published" } = req.body;
-
-let tags = [];
-
-if (req.body.tags) {
-  try {
-    tags = JSON.parse(req.body.tags);
-  } catch {
-    tags = [];
-  }
-}
-
-    if (!title || !content) {
-      return res.status(400).json({
-        success: false,
-        message: "Title and content are required",
-      });
+    const validation = validateBlogPayload(req.body);
+    if (validation.error) {
+      await removeTempUpload(req.file);
+      return res.status(400).json({ success: false, message: validation.error });
     }
 
+    const { title, content, category, status, tags } = validation.data;
     let imageUrl = "";
     let imagePublicId = "";
 
     if (req.file) {
       const result = await cloudinary.uploader.upload(req.file.path, {
         folder: "BioArchive/Blogs",
+        resource_type: "image",
       });
 
       imageUrl = result.secure_url;
       imagePublicId = result.public_id;
-
-      // Delete temporary local file
-      await fs.remove(req.file.path);
+      uploadedImagePublicId = result.public_id;
     }
 
     const blog = await Blog.create({
-  title,
-  content,
-  category,
-  status,
-  tags,
-  image: imageUrl,
-  imagePublicId,
-  author: req.user._id,
-});
+      title,
+      content,
+      category,
+      status,
+      tags,
+      image: imageUrl,
+      imagePublicId,
+      author: req.user._id,
+    });
 
+    // The database record now owns this asset; do not remove it if a later
+    // response-population step fails.
+    uploadedImagePublicId = undefined;
+    await blog.populate("author", "name avatar");
 
-await blog.populate("author", "name email avatar");
     res.status(201).json({
       success: true,
       message: "Blog created successfully",
@@ -60,31 +125,67 @@ await blog.populate("author", "name email avatar");
     });
   } catch (error) {
     console.error(error);
-
-    if (req.file) {
-      await fs.remove(req.file.path);
-    }
-
-    res.status(500).json({
+    await destroyCloudinaryImage(uploadedImagePublicId);
+    return res.status(500).json({
       success: false,
       message: "Internal Server Error",
     });
+  } finally {
+    await removeTempUpload(req.file);
   }
 };
-
 // ==========================
 // Get All Blogs
 // ==========================
 const getAllBlogs = async (req, res) => {
   try {
-    // Pagination
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
+    // Pagination: accept positive integers and cap page size to protect the database.
+    const rawPage = req.query.page ?? "1";
+    const rawLimit = req.query.limit ?? "10";
+
+    const isPositiveInteger = (value) =>
+      typeof value === "string" && /^[0-9]+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
+
+    if (!isPositiveInteger(rawPage) || !isPositiveInteger(rawLimit)) {
+      return res.status(400).json({
+        success: false,
+        message: "Page and limit must be positive integers",
+      });
+    }
+
+    const page = Number(rawPage);
+    const limit = Number(rawLimit);
+
+    if (limit > 50) {
+      return res.status(400).json({
+        success: false,
+        message: "Limit cannot exceed 50",
+      });
+    }
 
     const skip = (page - 1) * limit;
+    if (!Number.isSafeInteger(skip)) {
+      return res.status(400).json({
+        success: false,
+        message: "Page value is too large",
+      });
+    }
 
-    // Search
-    const search = req.query.search || "";
+    // Search: validate input and treat it as literal text, not a user-supplied regex.
+    const rawSearch = req.query.search || "";
+
+    if (typeof rawSearch !== "string" || rawSearch.length > 100) {
+      return res.status(400).json({
+        success: false,
+        message: "Search query must be a string with a maximum of 100 characters",
+      });
+    }
+
+    const search = rawSearch.trim();
+    const regexCharacters = ".*+?^${}()|[]" + String.fromCharCode(92);
+    const safeSearch = [...search]
+      .map((char) => regexCharacters.includes(char) ? String.fromCharCode(92) + char : char)
+      .join("");
 
 const searchFilter = {
   status: "published",
@@ -92,25 +193,25 @@ const searchFilter = {
   $or: [
     {
       title: {
-        $regex: search,
+        $regex: safeSearch,
         $options: "i",
       },
     },
     {
       content: {
-        $regex: search,
+        $regex: safeSearch,
         $options: "i",
       },
     },
     {
       tags: {
-        $regex: search,
+        $regex: safeSearch,
         $options: "i",
       },
     },
     {
       category: {
-        $regex: search,
+        $regex: safeSearch,
         $options: "i",
       },
     },
@@ -131,7 +232,7 @@ const searchFilter = {
 
     // Fetch blogs
     const blogs = await Blog.find(searchFilter)
-      .populate("author", "name email")
+      .populate("author", "name avatar")
       .sort(sortOption)
       .skip(skip)
       .limit(limit);
@@ -186,11 +287,41 @@ const getLatestBlog = async (req, res) => {
 // ==========================
 const getBlogById = async (req, res) => {
   try {
-    const blog = await Blog.findByIdAndUpdate(
-      req.params.id,
-      { $inc: { views: 1 } }, // increment views
+    // Public visitors can only retrieve published articles.
+    const blog = await Blog.findOneAndUpdate(
+      { _id: req.params.id, status: "published" },
+      { $inc: { views: 1 } },
       { new: true }
-    ).populate("author", "name email");
+    ).populate("author", "name avatar");
+
+    if (!blog) {
+      return res.status(404).json({
+        success: false,
+        message: "Blog not found",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: blog,
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+    });
+  }
+};
+
+// Retrieve a draft or published article belonging to the authenticated user.
+const getMyBlogById = async (req, res) => {
+  try {
+    const blog = await Blog.findOne({
+      _id: req.params.id,
+      author: req.user._id,
+    }).populate("author", "name avatar");
 
     if (!blog) {
       return res.status(404).json({
@@ -217,71 +348,57 @@ const getBlogById = async (req, res) => {
 // Update Blog
 // ==========================
 const updateBlog = async (req, res) => {
+  let newlyUploadedPublicId;
+
   try {
     const blog = await Blog.findById(req.params.id);
 
     if (!blog) {
+      await removeTempUpload(req.file);
       return res.status(404).json({
         success: false,
         message: "Blog not found",
       });
     }
 
-    // Only the owner can update
     if (blog.author.toString() !== req.user._id.toString()) {
+      await removeTempUpload(req.file);
       return res.status(403).json({
         success: false,
         message: "You are not authorized to update this blog",
       });
     }
 
-    // Update title
-if (req.body.title !== undefined) {
-  blog.title = req.body.title;
-}
-
-// Update content
-if (req.body.content !== undefined) {
-  blog.content = req.body.content;
-}
-
-// Update category
-if (req.body.category !== undefined) {
-  blog.category = req.body.category;
-}
-if (req.body.status !== undefined) {
-  blog.status = req.body.status;
-}
-// Update tags
-if (req.body.tags !== undefined) {
-  try {
-    blog.tags = JSON.parse(req.body.tags);
-  } catch {
-    blog.tags = [];
-  }
-}
-
-    // If a new image is uploaded
-    if (req.file) {
-      // Delete old image from Cloudinary
-      if (blog.imagePublicId) {
-        await cloudinary.uploader.destroy(blog.imagePublicId);
-      }
-
-      // Upload new image
-      const result = await cloudinary.uploader.upload(req.file.path, {
-        folder: "BioArchive/Blogs",
-      });
-
-      // Save new details
-      blog.image = result.secure_url;
-      blog.imagePublicId = result.public_id;
-
-      // Delete temporary local file
-      await fs.remove(req.file.path);
+    const validation = validateBlogPayload(req.body, { partial: true });
+    if (validation.error) {
+      await removeTempUpload(req.file);
+      return res.status(400).json({ success: false, message: validation.error });
     }
 
+    const previousImagePublicId = blog.imagePublicId;
+
+    if (req.file) {
+      const result = await cloudinary.uploader.upload(req.file.path, {
+        folder: "BioArchive/Blogs",
+        resource_type: "image",
+        allowed_formats: ["jpg", "jpeg", "png", "webp"],
+      });
+
+      newlyUploadedPublicId = result.public_id;
+      validation.data.image = result.secure_url;
+      validation.data.imagePublicId = result.public_id;
+    }
+
+    Object.assign(blog, validation.data);
     await blog.save();
+
+    // The new asset is now referenced by the saved document.
+    newlyUploadedPublicId = undefined;
+
+    // Remove the previous asset only after the database update succeeds.
+    if (req.file && previousImagePublicId && previousImagePublicId !== blog.imagePublicId) {
+      await destroyCloudinaryImage(previousImagePublicId);
+    }
 
     res.status(200).json({
       success: true,
@@ -290,16 +407,14 @@ if (req.body.tags !== undefined) {
     });
   } catch (error) {
     console.error(error);
-
-    // Clean up temporary file if something fails
-    if (req.file) {
-      await fs.remove(req.file.path);
-    }
+    await destroyCloudinaryImage(newlyUploadedPublicId);
 
     res.status(500).json({
       success: false,
       message: "Internal Server Error",
     });
+  } finally {
+    await removeTempUpload(req.file);
   }
 };
 // ==========================
@@ -316,21 +431,18 @@ const deleteBlog = async (req, res) => {
       });
     }
 
-    // Only the owner can delete the blog
-    if (blog.author.toString() !== req.user._id.toString()){
+    if (blog.author.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
         message: "You are not authorized to delete this blog",
       });
     }
 
-    // Delete image from Cloudinary if it exists
-    if (blog.imagePublicId) {
-      await cloudinary.uploader.destroy(blog.imagePublicId);
-    }
-
-    // Delete the blog from MongoDB
+    const imagePublicId = blog.imagePublicId;
     await blog.deleteOne();
+
+    // Delete the remote image after the database deletion succeeds.
+    await destroyCloudinaryImage(imagePublicId);
 
     res.status(200).json({
       success: true,
@@ -353,7 +465,7 @@ const getMyBlogs = async (req, res) => {
     const blogs = await Blog.find({
       author: req.user._id,
     })
-      .populate("author", "name email")
+      .populate("author", "name avatar")
       .sort({ createdAt: -1 });
 
     res.status(200).json({
@@ -374,10 +486,12 @@ const getMyBlogs = async (req, res) => {
 // ==========================
 const getBlogsByUser = async (req, res) => {
   try {
+    // Public author pages must never expose unpublished drafts.
     const blogs = await Blog.find({
       author: req.params.userId,
+      status: "published",
     })
-      .populate("author", "name email")
+      .populate("author", "name avatar")
       .sort({ createdAt: -1 });
 
     res.status(200).json({
@@ -400,7 +514,7 @@ const toggleLikeBlog = async (req, res) => {
   try {
     const blog = await Blog.findById(req.params.id);
 
-    if (!blog) {
+    if (!blog || blog.status !== "published") {
       return res.status(404).json({
         success: false,
         message: "Blog not found",
@@ -454,6 +568,7 @@ const toggleLikeBlog = async (req, res) => {
 const getCategoryStats = async (req, res) => {
   try {
     const categories = await Blog.aggregate([
+      { $match: { status: "published" } },
       {
         $group: {
           _id: "$category",
@@ -487,6 +602,7 @@ const getCategoryStats = async (req, res) => {
 const getTopAuthors = async (req, res) => {
   try {
     const authors = await Blog.aggregate([
+      { $match: { status: "published" } },
       {
         $group: {
           _id: "$author",
@@ -550,6 +666,7 @@ module.exports = {
   createBlog,
   getAllBlogs,
   getBlogById,
+  getMyBlogById,
   updateBlog,
   deleteBlog,
   toggleLikeBlog,

@@ -4,6 +4,7 @@ const {
   createBlog,
   getAllBlogs,
   getBlogById,
+  getMyBlogById,
   updateBlog,
   deleteBlog,
   toggleLikeBlog,
@@ -29,6 +30,7 @@ router.get("/", getAllBlogs);
 // Get logged-in user's blogs
 // IMPORTANT: Keep this ABOVE "/:id"
 router.get("/my/blogs", protect, getMyBlogs);
+router.get("/my/:id", protect, getMyBlogById);
 router.get("/categories/stats", getCategoryStats);
 
 router.get("/authors/top", getTopAuthors);
