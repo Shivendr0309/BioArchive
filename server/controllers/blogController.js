@@ -2,6 +2,25 @@ const Blog = require("../models/Blog");
 const cloudinary = require("../config/cloudinary");
 const fs = require("fs-extra");
 
+const removeTempUpload = async (file) => {
+  if (file?.path) {
+    await fs.remove(file.path).catch((error) => {
+      console.error("Temporary upload cleanup failed:", error.message);
+    });
+  }
+};
+
+const destroyCloudinaryImage = async (publicId) => {
+  if (!publicId) return;
+
+  try {
+    await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
+  } catch (error) {
+    // A cleanup failure should not undo a successful database operation.
+    console.error("Cloudinary image cleanup failed:", error.message);
+  }
+};
+
 // Validate and normalize blog fields before writing to the database.
 const validateBlogPayload = (body, { partial = false } = {}) => {
   const data = {};
@@ -59,11 +78,15 @@ const validateBlogPayload = (body, { partial = false } = {}) => {
 // Create Blog
 // ==========================
 const createBlog = async (req, res) => {
+  let uploadedImagePublicId;
+
   try {
     const validation = validateBlogPayload(req.body);
     if (validation.error) {
+      await removeTempUpload(req.file);
       return res.status(400).json({ success: false, message: validation.error });
     }
+
     const { title, content, category, status, tags } = validation.data;
     let imageUrl = "";
     let imagePublicId = "";
@@ -71,28 +94,31 @@ const createBlog = async (req, res) => {
     if (req.file) {
       const result = await cloudinary.uploader.upload(req.file.path, {
         folder: "BioArchive/Blogs",
+        resource_type: "image",
+        allowed_formats: ["jpg", "jpeg", "png", "webp"],
       });
 
       imageUrl = result.secure_url;
       imagePublicId = result.public_id;
-
-      // Delete temporary local file
-      await fs.remove(req.file.path);
+      uploadedImagePublicId = result.public_id;
     }
 
     const blog = await Blog.create({
-  title,
-  content,
-  category,
-  status,
-  tags,
-  image: imageUrl,
-  imagePublicId,
-  author: req.user._id,
-});
+      title,
+      content,
+      category,
+      status,
+      tags,
+      image: imageUrl,
+      imagePublicId,
+      author: req.user._id,
+    });
 
+    // The database record now owns this asset; do not remove it if a later
+    // response-population step fails.
+    uploadedImagePublicId = undefined;
+    await blog.populate("author", "name email avatar");
 
-await blog.populate("author", "name email avatar");
     res.status(201).json({
       success: true,
       message: "Blog created successfully",
@@ -100,18 +126,15 @@ await blog.populate("author", "name email avatar");
     });
   } catch (error) {
     console.error(error);
-
-    if (req.file) {
-      await fs.remove(req.file.path);
-    }
-
-    res.status(500).json({
+    await destroyCloudinaryImage(uploadedImagePublicId);
+    return res.status(500).json({
       success: false,
       message: "Internal Server Error",
     });
+  } finally {
+    await removeTempUpload(req.file);
   }
 };
-
 // ==========================
 // Get All Blogs
 // ==========================
@@ -326,18 +349,21 @@ const getMyBlogById = async (req, res) => {
 // Update Blog
 // ==========================
 const updateBlog = async (req, res) => {
+  let newlyUploadedPublicId;
+
   try {
     const blog = await Blog.findById(req.params.id);
 
     if (!blog) {
+      await removeTempUpload(req.file);
       return res.status(404).json({
         success: false,
         message: "Blog not found",
       });
     }
 
-    // Only the owner can update
     if (blog.author.toString() !== req.user._id.toString()) {
+      await removeTempUpload(req.file);
       return res.status(403).json({
         success: false,
         message: "You are not authorized to update this blog",
@@ -346,32 +372,34 @@ const updateBlog = async (req, res) => {
 
     const validation = validateBlogPayload(req.body, { partial: true });
     if (validation.error) {
+      await removeTempUpload(req.file);
       return res.status(400).json({ success: false, message: validation.error });
     }
 
-    Object.assign(blog, validation.data);
+    const previousImagePublicId = blog.imagePublicId;
 
-    // If a new image is uploaded
     if (req.file) {
-      // Delete old image from Cloudinary
-      if (blog.imagePublicId) {
-        await cloudinary.uploader.destroy(blog.imagePublicId);
-      }
-
-      // Upload new image
       const result = await cloudinary.uploader.upload(req.file.path, {
         folder: "BioArchive/Blogs",
+        resource_type: "image",
+        allowed_formats: ["jpg", "jpeg", "png", "webp"],
       });
 
-      // Save new details
-      blog.image = result.secure_url;
-      blog.imagePublicId = result.public_id;
-
-      // Delete temporary local file
-      await fs.remove(req.file.path);
+      newlyUploadedPublicId = result.public_id;
+      validation.data.image = result.secure_url;
+      validation.data.imagePublicId = result.public_id;
     }
 
+    Object.assign(blog, validation.data);
     await blog.save();
+
+    // The new asset is now referenced by the saved document.
+    newlyUploadedPublicId = undefined;
+
+    // Remove the previous asset only after the database update succeeds.
+    if (req.file && previousImagePublicId && previousImagePublicId !== blog.imagePublicId) {
+      await destroyCloudinaryImage(previousImagePublicId);
+    }
 
     res.status(200).json({
       success: true,
@@ -380,16 +408,14 @@ const updateBlog = async (req, res) => {
     });
   } catch (error) {
     console.error(error);
-
-    // Clean up temporary file if something fails
-    if (req.file) {
-      await fs.remove(req.file.path);
-    }
+    await destroyCloudinaryImage(newlyUploadedPublicId);
 
     res.status(500).json({
       success: false,
       message: "Internal Server Error",
     });
+  } finally {
+    await removeTempUpload(req.file);
   }
 };
 // ==========================
@@ -406,21 +432,18 @@ const deleteBlog = async (req, res) => {
       });
     }
 
-    // Only the owner can delete the blog
-    if (blog.author.toString() !== req.user._id.toString()){
+    if (blog.author.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
         message: "You are not authorized to delete this blog",
       });
     }
 
-    // Delete image from Cloudinary if it exists
-    if (blog.imagePublicId) {
-      await cloudinary.uploader.destroy(blog.imagePublicId);
-    }
-
-    // Delete the blog from MongoDB
+    const imagePublicId = blog.imagePublicId;
     await blog.deleteOne();
+
+    // Delete the remote image after the database deletion succeeds.
+    await destroyCloudinaryImage(imagePublicId);
 
     res.status(200).json({
       success: true,
