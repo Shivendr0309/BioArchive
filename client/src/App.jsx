@@ -10,6 +10,8 @@ import EditBlog from "./pages/blog/EditBlog";
 
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
+import ForgotPassword from "./pages/auth/ForgotPassword";
+import ResetPassword from "./pages/auth/ResetPassword";
 import Drafts from "./pages/profile/Drafts";
 import Profile from "./pages/profile/Profile";
 import EditProfile from "./pages/profile/EditProfile";
@@ -19,81 +21,33 @@ import NotFound from "./pages/NotFound";
 import Search from "./pages/search/Search";
 import Bookmarks from "./pages/profile/Bookmarks";
 import ReadingHistory from "./pages/profile/ReadingHistory";
+
 function App() {
   return (
     <Routes>
-
-      {/* Routes with Navbar & Footer */}
       <Route element={<MainLayout />}>
-
         <Route path="/" element={<Home />} />
-
         <Route path="/search" element={<Search />} />
-
         <Route path="/blogs/:id" element={<BlogDetails />} />
-
-        <Route
-          path="/create-blog"
-          element={
-            <ProtectedRoute>
-              <CreateBlog />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/edit-blog/:id"
-          element={
-            <ProtectedRoute>
-              <EditBlog />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute>
-              <Dashboard />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/profile"
-          element={
-            <ProtectedRoute>
-              <Profile />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/profile/:userId"
-          element={
-            <ProtectedRoute>
-              <Profile />
-            </ProtectedRoute>
-          }
-        />
-
+        <Route path="/create-blog" element={<ProtectedRoute><CreateBlog /></ProtectedRoute>} />
+        <Route path="/edit-blog/:id" element={<ProtectedRoute><EditBlog /></ProtectedRoute>} />
+        <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+        <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+        <Route path="/profile/:userId" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
         <Route path="/saved-articles" element={<SavedArticles />} />
         <Route path="/bookmarks" element={<Bookmarks />} />
         <Route path="/reading-history" element={<ReadingHistory />} />
         <Route path="/drafts" element={<Drafts />} />
         <Route path="/edit-profile" element={<EditProfile />} />
-
       </Route>
 
-      {/* Auth pages (no Navbar/Footer) */}
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
-
-      {/* 404 */}
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="*" element={<NotFound />} />
-
-    </Routes>)
-  
-};
+    </Routes>
+  );
+}
 
 export default App;
