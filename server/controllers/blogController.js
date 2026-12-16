@@ -1,30 +1,70 @@
 const Blog = require("../models/Blog");
 const cloudinary = require("../config/cloudinary");
 const fs = require("fs-extra");
+
+// Validate and normalize blog fields before writing to the database.
+const validateBlogPayload = (body, { partial = false } = {}) => {
+  const data = {};
+
+  for (const field of ["title", "content", "category"]) {
+    if (partial && body[field] === undefined) continue;
+
+    if (typeof body[field] !== "string" || !body[field].trim()) {
+      return { error: `${field} must be a non-empty string` };
+    }
+
+    data[field] = body[field].trim();
+  }
+
+  if (data.title && data.title.length > 200) {
+    return { error: "Title cannot exceed 200 characters" };
+  }
+  if (data.content && data.content.length > 100000) {
+    return { error: "Content cannot exceed 100,000 characters" };
+  }
+  if (data.category && data.category.length > 80) {
+    return { error: "Category cannot exceed 80 characters" };
+  }
+
+  if (!partial || body.status !== undefined) {
+    const status = body.status ?? "published";
+    if (!["draft", "published"].includes(status)) {
+      return { error: "Status must be either draft or published" };
+    }
+    data.status = status;
+  }
+
+  if (!partial || body.tags !== undefined) {
+    let tags = body.tags ?? [];
+    if (typeof tags === "string") {
+      try {
+        tags = JSON.parse(tags);
+      } catch {
+        return { error: "Tags must be a valid JSON array" };
+      }
+    }
+
+    if (!Array.isArray(tags) || tags.length > 10) {
+      return { error: "Tags must be an array containing no more than 10 items" };
+    }
+    if (tags.some((tag) => typeof tag !== "string" || !tag.trim() || tag.trim().length > 40)) {
+      return { error: "Each tag must be a non-empty string of at most 40 characters" };
+    }
+    data.tags = [...new Set(tags.map((tag) => tag.trim()))];
+  }
+
+  return { data };
+};
 // ==========================
 // Create Blog
 // ==========================
 const createBlog = async (req, res) => {
   try {
-    const { title, content, category,status="published" } = req.body;
-
-let tags = [];
-
-if (req.body.tags) {
-  try {
-    tags = JSON.parse(req.body.tags);
-  } catch {
-    tags = [];
-  }
-}
-
-    if (!title || !content) {
-      return res.status(400).json({
-        success: false,
-        message: "Title and content are required",
-      });
+    const validation = validateBlogPayload(req.body);
+    if (validation.error) {
+      return res.status(400).json({ success: false, message: validation.error });
     }
-
+    const { title, content, category, status, tags } = validation.data;
     let imageUrl = "";
     let imagePublicId = "";
 
@@ -304,31 +344,12 @@ const updateBlog = async (req, res) => {
       });
     }
 
-    // Update title
-if (req.body.title !== undefined) {
-  blog.title = req.body.title;
-}
+    const validation = validateBlogPayload(req.body, { partial: true });
+    if (validation.error) {
+      return res.status(400).json({ success: false, message: validation.error });
+    }
 
-// Update content
-if (req.body.content !== undefined) {
-  blog.content = req.body.content;
-}
-
-// Update category
-if (req.body.category !== undefined) {
-  blog.category = req.body.category;
-}
-if (req.body.status !== undefined) {
-  blog.status = req.body.status;
-}
-// Update tags
-if (req.body.tags !== undefined) {
-  try {
-    blog.tags = JSON.parse(req.body.tags);
-  } catch {
-    blog.tags = [];
-  }
-}
+    Object.assign(blog, validation.data);
 
     // If a new image is uploaded
     if (req.file) {
