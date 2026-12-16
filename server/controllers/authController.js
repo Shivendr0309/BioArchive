@@ -11,7 +11,7 @@ const validateCredentials = ({ name, email, password }, requireName = false) => 
     }
   }
 
-  if (typeof email !== "string" || email.trim().length > 254 || !/^\\S+@\\S+\\.\\S+$/.test(email.trim())) {
+  if (typeof email !== "string" || email.trim().length > 254 || !/^\S+@\S+\.\S+$/.test(email.trim())) {
     return "Please provide a valid email address";
   }
 
