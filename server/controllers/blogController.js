@@ -83,8 +83,21 @@ const getAllBlogs = async (req, res) => {
 
     const skip = (page - 1) * limit;
 
-    // Search
+    // Search: validate input and treat it as literal text, not a user-supplied regex.
+    const rawSearch = req.query.search || "";
+
+    if (typeof rawSearch !== "string" || rawSearch.length > 100) {
+      return res.status(400).json({
+        success: false,
+        message: "Search query must be a string with a maximum of 100 characters",
+      });
+    }
+
+    const search = rawSearch.trim();
+    const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\    // Search
     const search = req.query.search || "";
+
+const searchFilter = {");
 
 const searchFilter = {
   status: "published",
@@ -92,25 +105,25 @@ const searchFilter = {
   $or: [
     {
       title: {
-        $regex: search,
+        $regex: safeSearch,
         $options: "i",
       },
     },
     {
       content: {
-        $regex: search,
+        $regex: safeSearch,
         $options: "i",
       },
     },
     {
       tags: {
-        $regex: search,
+        $regex: safeSearch,
         $options: "i",
       },
     },
     {
       category: {
-        $regex: search,
+        $regex: safeSearch,
         $options: "i",
       },
     },
