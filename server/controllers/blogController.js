@@ -94,8 +94,7 @@ const getAllBlogs = async (req, res) => {
     }
 
     const search = rawSearch.trim();
-    const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\    // Search
-    const search = req.query.search || "";
+    const safeSearch = search.replace(/[.*+?^${}()|[\\]\\\\]/g, (match) => `\\\\${match}`);
 
 const searchFilter = {");
 
