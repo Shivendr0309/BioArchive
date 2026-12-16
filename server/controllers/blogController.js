@@ -77,11 +77,37 @@ await blog.populate("author", "name email avatar");
 // ==========================
 const getAllBlogs = async (req, res) => {
   try {
-    // Pagination
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
+    // Pagination: accept positive integers and cap page size to protect the database.
+    const rawPage = req.query.page ?? "1";
+    const rawLimit = req.query.limit ?? "10";
+
+    const isPositiveInteger = (value) =>
+      typeof value === "string" && /^\\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
+
+    if (!isPositiveInteger(rawPage) || !isPositiveInteger(rawLimit)) {
+      return res.status(400).json({
+        success: false,
+        message: "Page and limit must be positive integers",
+      });
+    }
+
+    const page = Number(rawPage);
+    const limit = Number(rawLimit);
+
+    if (limit > 50) {
+      return res.status(400).json({
+        success: false,
+        message: "Limit cannot exceed 50",
+      });
+    }
 
     const skip = (page - 1) * limit;
+    if (!Number.isSafeInteger(skip)) {
+      return res.status(400).json({
+        success: false,
+        message: "Page value is too large",
+      });
+    }
 
     // Search: validate input and treat it as literal text, not a user-supplied regex.
     const rawSearch = req.query.search || "";
