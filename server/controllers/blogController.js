@@ -186,11 +186,41 @@ const getLatestBlog = async (req, res) => {
 // ==========================
 const getBlogById = async (req, res) => {
   try {
-    const blog = await Blog.findByIdAndUpdate(
-      req.params.id,
-      { $inc: { views: 1 } }, // increment views
+    // Public visitors can only retrieve published articles.
+    const blog = await Blog.findOneAndUpdate(
+      { _id: req.params.id, status: "published" },
+      { $inc: { views: 1 } },
       { new: true }
     ).populate("author", "name email");
+
+    if (!blog) {
+      return res.status(404).json({
+        success: false,
+        message: "Blog not found",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: blog,
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+    });
+  }
+};
+
+// Retrieve a draft or published article belonging to the authenticated user.
+const getMyBlogById = async (req, res) => {
+  try {
+    const blog = await Blog.findOne({
+      _id: req.params.id,
+      author: req.user._id,
+    }).populate("author", "name email");
 
     if (!blog) {
       return res.status(404).json({
@@ -374,8 +404,10 @@ const getMyBlogs = async (req, res) => {
 // ==========================
 const getBlogsByUser = async (req, res) => {
   try {
+    // Public author pages must never expose unpublished drafts.
     const blogs = await Blog.find({
       author: req.params.userId,
+      status: "published",
     })
       .populate("author", "name email")
       .sort({ createdAt: -1 });
@@ -400,7 +432,7 @@ const toggleLikeBlog = async (req, res) => {
   try {
     const blog = await Blog.findById(req.params.id);
 
-    if (!blog) {
+    if (!blog || blog.status !== "published") {
       return res.status(404).json({
         success: false,
         message: "Blog not found",
@@ -454,6 +486,7 @@ const toggleLikeBlog = async (req, res) => {
 const getCategoryStats = async (req, res) => {
   try {
     const categories = await Blog.aggregate([
+      { $match: { status: "published" } },
       {
         $group: {
           _id: "$category",
@@ -487,6 +520,7 @@ const getCategoryStats = async (req, res) => {
 const getTopAuthors = async (req, res) => {
   try {
     const authors = await Blog.aggregate([
+      { $match: { status: "published" } },
       {
         $group: {
           _id: "$author",
@@ -550,6 +584,7 @@ module.exports = {
   createBlog,
   getAllBlogs,
   getBlogById,
+  getMyBlogById,
   updateBlog,
   deleteBlog,
   toggleLikeBlog,
