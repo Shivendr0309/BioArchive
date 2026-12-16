@@ -18,7 +18,7 @@ const validatePassword = (password) => {
 const validateEmail = (email) =>
   typeof email === "string" &&
   email.trim().length <= 254 &&
-  /^\\S+@\\S+\\.\\S+$/.test(email.trim());
+  /^\S+@\S+\.\S+$/.test(email.trim());
 
 const generateToken = (user) =>
   jwt.sign(
@@ -175,7 +175,7 @@ const forgotPassword = async (req, res) => {
     user.passwordResetExpires = new Date(Date.now() + 15 * 60 * 1000);
     await user.save();
 
-    const resetUrl = `${process.env.CLIENT_URL.replace(/\\/$/, "")}/reset-password?token=${rawToken}`;
+    const resetUrl = `${process.env.CLIENT_URL.replace(/\/$/, "")}/reset-password?token=${rawToken}`;
     const emailResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
