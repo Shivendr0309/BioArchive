@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
@@ -16,15 +16,11 @@ function EditBlog() {
 
   const [image, setImage] = useState(null);
 
-  useEffect(() => {
-    fetchBlog();
-  }, [id]);
-
   useEffect(() => () => {
     if (preview.startsWith("blob:")) URL.revokeObjectURL(preview);
   }, [preview]);
 
-  const fetchBlog = async () => {
+  const fetchBlog = useCallback(async () => {
     try {
       const response = await axios.get(
         `${
@@ -46,7 +42,11 @@ function EditBlog() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
+
+  useEffect(() => {
+    fetchBlog();
+  }, [fetchBlog]);
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];

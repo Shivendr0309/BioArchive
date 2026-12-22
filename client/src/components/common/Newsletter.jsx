@@ -162,7 +162,7 @@ function Newsletter() {
 
           <p className="mx-auto mt-8 max-w-2xl text-lg leading-8 text-slate-600 dark:text-slate-400">
             Capture what you learn, share what you know, and create
-            articles that continue helping developers long after they're
+            articles that continue helping developers long after they&apos;re
             published.
           </p>
 

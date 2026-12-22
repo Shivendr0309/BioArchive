@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   MessageCircle,
   Send,
@@ -20,11 +20,7 @@ function CommentsSection({ blogId }) {
   const currentUser =
     JSON.parse(localStorage.getItem("user")) || {};
 
-  useEffect(() => {
-    fetchComments();
-  }, [blogId]);
-
-  const fetchComments = async () => {
+  const fetchComments = useCallback(async () => {
     try {
       const response = await axios.get(
         `${
@@ -40,7 +36,11 @@ function CommentsSection({ blogId }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [blogId]);
+
+  useEffect(() => {
+    fetchComments();
+  }, [fetchComments]);
 
   const handleSubmit = async () => {
     if (!text.trim()) {
