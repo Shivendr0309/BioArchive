@@ -139,7 +139,7 @@ function BlogDetails() {
 
  if (loading) {
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-950">
+    <div className="ba-article-page min-h-screen bg-gray-50 dark:bg-slate-950">
       <SkeletonArticle />
     </div>
   );
