@@ -1,4 +1,11 @@
+import DOMPurify from "dompurify";
+
 function ArticleContent({ content }) {
+  const safeContent = DOMPurify.sanitize(content || "<p>No content available.</p>", {
+    USE_PROFILES: { html: true },
+    FORBID_TAGS: ["style", "iframe", "object", "embed", "form"],
+    FORBID_ATTR: ["style"],
+  });
   return (
     <section className="
 my-10
@@ -88,11 +95,7 @@ dark:prose-blockquote:border-indigo-400
       >
        <div className="mx-auto max-w-4xl">
   <div
-    dangerouslySetInnerHTML={{
-      __html:
-        content ||
-        "<p>No content available.</p>",
-    }}
+    dangerouslySetInnerHTML={{ __html: safeContent }}
   />
 </div>
       </article>

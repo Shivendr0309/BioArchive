@@ -19,8 +19,8 @@ function ResetPassword() {
       toast.error("Passwords do not match.");
       return;
     }
-    if (password.length < 6) {
-      toast.error("Password must be at least 6 characters.");
+    if (password.length < 12) {
+      toast.error("Password must be at least 12 characters.");
       return;
     }
     setLoading(true);
@@ -49,11 +49,11 @@ function ResetPassword() {
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
             <label htmlFor="new-password" className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">New password</label>
-            <input id="new-password" type="password" autoComplete="new-password" required minLength={6} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+            <input id="new-password" type="password" autoComplete="new-password" required minLength={12} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
           </div>
           <div>
             <label htmlFor="confirm-password" className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">Confirm new password</label>
-            <input id="confirm-password" type="password" autoComplete="new-password" required minLength={6} maxLength={72} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+            <input id="confirm-password" type="password" autoComplete="new-password" required minLength={12} maxLength={72} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
           </div>
           <button disabled={loading} type="submit" className="w-full rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">{loading ? "Updating..." : "Reset password"}</button>
         </form>

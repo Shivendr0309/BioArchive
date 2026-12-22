@@ -3,7 +3,6 @@ import {
   ArrowRight,
   CalendarDays,
   Clock3,
-  User,
 } from "lucide-react";
 
 function BlogCard({ blog }) {

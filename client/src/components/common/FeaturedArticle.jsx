@@ -36,7 +36,7 @@ function FeaturedArticle({ blog }) {
         </span>
 
         <h2 className="mt-5 text-5xl font-black text-slate-900 dark:text-white">
-          Editor's Pick
+          Editor&apos;s Pick
         </h2>
 
         <p className="mx-auto mt-4 max-w-2xl text-lg text-slate-600 dark:text-slate-400">

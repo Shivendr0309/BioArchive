@@ -284,65 +284,41 @@ const deleteProfile = async (req, res) => {
 // Toggle Bookmark
 // ==========================
 
-const toggleBookmark = async (
-  req,
-  res
-) => {
+const toggleBookmark = async (req, res) => {
   try {
     const { blogId } = req.params;
-
-    const blog =
-      await Blog.findById(blogId);
-
-    if (!blog || blog.status !== "published") {
-      return res.status(404).json({
-        success: false,
-        message: "Blog not found",
-      });
+    const blog = await Blog.findOne({ _id: blogId, status: "published" }).select("_id");
+    if (!blog) {
+      return res.status(404).json({ success: false, message: "Blog not found" });
     }
 
-    const user = await User.findById(
-      req.user._id
+    const userFilter = { _id: req.user._id };
+    let user = await User.findOneAndUpdate(
+      { ...userFilter, bookmarks: blog._id },
+      { $pull: { bookmarks: blog._id } },
+      { new: true }
     );
 
-    const alreadyBookmarked =
-      user.bookmarks.some(
-        (id) =>
-          id.toString() === blogId
-      );
-
-    if (alreadyBookmarked) {
-      user.bookmarks =
-        user.bookmarks.filter(
-          (id) =>
-            id.toString() !== blogId
-        );
-
-      await user.save();
-
-      return res.status(200).json({
-        success: true,
-        message: "Bookmark removed",
-        data: user.bookmarks,
-      });
+    if (user) {
+      return res.status(200).json({ success: true, message: "Bookmark removed", data: user.bookmarks });
     }
 
-    user.bookmarks.push(blogId);
+    user = await User.findOneAndUpdate(
+      { ...userFilter, bookmarks: { $ne: blog._id } },
+      { $addToSet: { bookmarks: blog._id } },
+      { new: true }
+    );
 
-    await user.save();
+    if (!user) {
+      user = await User.findById(req.user._id);
+      if (!user) return res.status(404).json({ success: false, message: "User not found" });
+      return res.status(200).json({ success: true, message: "Blog is already bookmarked", data: user.bookmarks });
+    }
 
-    res.status(200).json({
-      success: true,
-      message: "Blog bookmarked",
-      data: user.bookmarks,
-    });
+    return res.status(200).json({ success: true, message: "Blog bookmarked", data: user.bookmarks });
   } catch (error) {
-    console.error(error);
-
-    res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    console.error("Toggle bookmark failed:", error.message);
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
   }
 };
 
@@ -390,27 +366,27 @@ const addToReadingHistory = async (
     const blog = await Blog.findOne({ _id: blogId, status: "published" });
     if (!blog) return res.status(404).json({ success: false, message: "Blog not found" });
 
-    await User.findByIdAndUpdate(
-      req.user._id,
-      {
-        $pull: {
-          readingHistory: blogId,
+    await User.findByIdAndUpdate(req.user._id, [{
+      $set: {
+        readingHistory: {
+          $slice: [
+            {
+              $concatArrays: [
+                [blog._id],
+                {
+                  $filter: {
+                    input: { $ifNull: ["$readingHistory", []] },
+                    as: "historyId",
+                    cond: { $ne: ["$historyId", blog._id] },
+                  },
+                },
+              ],
+            },
+            20,
+          ],
         },
-      }
-    );
-
-    await User.findByIdAndUpdate(
-      req.user._id,
-      {
-        $push: {
-          readingHistory: {
-            $each: [blogId],
-            $position: 0,
-            $slice: 20,
-          },
-        },
-      }
-    );
+      },
+    }]);
 
     res.status(200).json({
       success: true,

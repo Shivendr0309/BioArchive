@@ -2,7 +2,7 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const User = require("../models/User");
 
-const MIN_PASSWORD_LENGTH = 6;
+const MIN_PASSWORD_LENGTH = 12;
 const MAX_PASSWORD_BYTES = 72;
 
 const validatePassword = (password) => {
@@ -175,7 +175,8 @@ const forgotPassword = async (req, res) => {
     user.passwordResetExpires = new Date(Date.now() + 15 * 60 * 1000);
     await user.save();
 
-    const resetUrl = `${process.env.CLIENT_URL.replace(/\/$/, "")}/reset-password?token=${rawToken}`;
+    const clientAppUrl = (process.env.CLIENT_APP_URL || process.env.CLIENT_URL.split(",")[0]).trim().replace(/\/$/, "");
+    const resetUrl = `${clientAppUrl}/reset-password?token=${rawToken}`;
     const emailResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {

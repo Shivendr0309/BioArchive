@@ -2,13 +2,9 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 
 import Hero from "../../components/common/Hero";
-import DiscoveryHub from "../../components/common/DiscoveryHub";
 import FeaturedArticle from "../../components/common/FeaturedArticle";
-import LatestArticles from "../../components/common/LatestArticles";
 import Newsletter from "../../components/common/Newsletter";
-import BrowseCategories from "../../components/common/BrowseCategories";
 import TopAuthors from "../../components/common/TopAuthors";
-import CommunityHub from "../../components/common/CommunityHub";
 import TrendingSection from "../../components/common/TrendingSection";
 import Skeleton from "../../components/ui/Skeleton";
 function Home() {
@@ -39,19 +35,10 @@ function Home() {
   const featuredBlog =
     blogs.length > 0 ? blogs[0] : null;
 
-  const latestBlogs =
-    blogs.length > 1 ? blogs.slice(1) : [];
 const mostViewedBlogs = [...blogs]
   .sort((a, b) => b.views - a.views)
   .slice(0, 4);
 
-const mostLikedBlogs = [...blogs]
-  .sort(
-    (a, b) =>
-      (b.likes?.length || 0) -
-      (a.likes?.length || 0)
-  )
-  .slice(0, 4);
 if (loading) {
   return (
     <div className="mx-auto max-w-7xl px-6 py-12">

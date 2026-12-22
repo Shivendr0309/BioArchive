@@ -58,7 +58,7 @@ function Bookmarks() {
           </h1>
 
           <p className="mt-4 text-slate-500">
-            Articles you've bookmarked.
+            Articles you&apos;ve bookmarked.
           </p>
         </div>
 
