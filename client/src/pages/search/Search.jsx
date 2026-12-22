@@ -79,12 +79,12 @@ function Search() {
         );
 
   return (
-    <div className="min-h-screen bg-gray-50 py-10 dark:bg-slate-950">
+    <div className="ba-page ba-discovery min-h-screen bg-gray-50 py-10 dark:bg-slate-950">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
 
         {/* Hero */}
 
-        <SearchHero />
+        <div className="ba-search-heading"><span className="ba-category">The index / BioArchive</span><h1>Find your<br/><em>next idea.</em></h1><p>Search the archive for perspectives, practical knowledge and stories worth returning to.</p></div>
 
         {/* Search */}
 
@@ -95,7 +95,7 @@ function Search() {
 
         {/* Filter Bar */}
 
-        <div className="mt-10 flex flex-col gap-6 rounded-[32px] border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:flex-row lg:items-end lg:justify-between">
+        <div className="ba-filter-panel mt-10 flex flex-col gap-6 rounded-[32px] border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:flex-row lg:items-end lg:justify-between">
 
           <div>
 

@@ -110,7 +110,7 @@ function EditBlog() {
     );
   }
     return (
-    <div className="min-h-screen bg-gray-100 py-10 dark:bg-slate-950">
+    <div className="ba-editor-page min-h-screen bg-gray-100 py-10 dark:bg-slate-950">
       <div className="mx-auto max-w-4xl rounded-xl bg-white p-8 shadow-lg dark:bg-slate-900">
         <h1 className="mb-8 text-4xl font-bold text-gray-900 dark:text-white">
           Edit Blog
