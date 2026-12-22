@@ -33,7 +33,7 @@ function EmptyState() {
       </h2>
 
       <p className="mt-4 max-w-lg text-lg text-gray-600 dark:text-gray-400">
-        We couldn't find any articles matching your search.
+        We couldn&apos;t find any articles matching your search.
         Try different keywords or select another category.
       </p>
     </div>

@@ -37,7 +37,7 @@ function UserArticles({ blogs = [] }) {
           </h3>
 
           <p className="mt-3 text-gray-600 dark:text-gray-400">
-            This user hasn't published any articles.
+            This user hasn&apos;t published any articles.
           </p>
         </div>
       ) : (
