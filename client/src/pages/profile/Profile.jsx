@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { useParams } from "react-router-dom";
@@ -12,16 +12,7 @@ function Profile() {
   const [blogs, setBlogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const { userId } = useParams();
- useEffect(() => {
-  fetchProfile();
-
-  if (!userId) {
-    fetchMyBlogs();
-  } else {
-    fetchUserBlogs();
-  }
-}, [userId]);
-  const fetchProfile = async () => {
+ const fetchProfile = useCallback(async () => {
     try {
       const token = localStorage.getItem("token");
 
@@ -47,9 +38,9 @@ const response = await axios.get(
 
       toast.error("Failed to load profile.");
     }
-  };
+  }, [userId]);
 
-  const fetchMyBlogs = async () => {
+  const fetchMyBlogs = useCallback(async () => {
     try {
       const token = localStorage.getItem("token");
 
@@ -73,8 +64,9 @@ const response = await axios.get(
     } finally {
       setLoading(false);
     }
-  };
-const fetchUserBlogs = async () => {
+  }, []);
+
+const fetchUserBlogs = useCallback(async () => {
   try {
     const response = await axios.get(
       `${
@@ -89,7 +81,14 @@ const fetchUserBlogs = async () => {
   } finally {
     setLoading(false);
   }
-};
+}, [userId]);
+
+useEffect(() => {
+  fetchProfile();
+  if (userId) fetchUserBlogs();
+  else fetchMyBlogs();
+}, [fetchProfile, fetchMyBlogs, fetchUserBlogs, userId]);
+
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50 dark:bg-slate-950">

@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 
-import SearchHero from "../../components/search/SearchHero";
 import SearchBar from "../../components/search/SearchBar";
 import SearchResults from "../../components/search/SearchResults";
 import EmptyState from "../../components/search/EmptyState";
@@ -35,15 +34,7 @@ function Search() {
     "Programming",
   ];
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchBlogs();
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
-
-  const fetchBlogs = async () => {
+  const fetchBlogs = useCallback(async () => {
     try {
       setLoading(true);
 
@@ -65,7 +56,12 @@ function Search() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const timer = setTimeout(fetchBlogs, 300);
+    return () => clearTimeout(timer);
+  }, [fetchBlogs]);
 
   const filteredBlogs =
     selectedCategory === "All"
