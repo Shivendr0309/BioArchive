@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import axios from "axios";
 
+import SearchHero from "../../components/search/SearchHero";
 import SearchBar from "../../components/search/SearchBar";
 import SearchResults from "../../components/search/SearchResults";
 import EmptyState from "../../components/search/EmptyState";
@@ -34,7 +35,15 @@ function Search() {
     "Programming",
   ];
 
-  const fetchBlogs = useCallback(async () => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchBlogs();
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const fetchBlogs = async () => {
     try {
       setLoading(true);
 
@@ -56,12 +65,7 @@ function Search() {
     } finally {
       setLoading(false);
     }
-  }, [searchQuery]);
-
-  useEffect(() => {
-    const timer = setTimeout(fetchBlogs, 300);
-    return () => clearTimeout(timer);
-  }, [fetchBlogs]);
+  };
 
   const filteredBlogs =
     selectedCategory === "All"
@@ -75,12 +79,12 @@ function Search() {
         );
 
   return (
-    <div className="ba-page ba-discovery min-h-screen bg-gray-50 py-10 dark:bg-slate-950">
+    <div className="min-h-screen bg-gray-50 py-10 dark:bg-slate-950">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
 
         {/* Hero */}
 
-        <div className="ba-search-heading"><span className="ba-category">The index / BioArchive</span><h1>Find your<br/><em>next idea.</em></h1><p>Search the archive for perspectives, practical knowledge and stories worth returning to.</p></div>
+        <SearchHero />
 
         {/* Search */}
 
@@ -91,7 +95,7 @@ function Search() {
 
         {/* Filter Bar */}
 
-        <div className="ba-filter-panel mt-10 flex flex-col gap-6 rounded-[32px] border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:flex-row lg:items-end lg:justify-between">
+        <div className="mt-10 flex flex-col gap-6 rounded-[32px] border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:flex-row lg:items-end lg:justify-between">
 
           <div>
 
