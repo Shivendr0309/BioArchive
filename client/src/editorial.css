@@ -104,3 +104,43 @@ html.dark .ba-story-arrow { border-color:#55554b; }
  .ba-community section > div:last-child > div { border-right:0 !important; border-bottom:1px solid var(--line) !important; padding-left:0 !important; }
  .ba-loading { grid-template-columns:1fr; }
 }
+
+/* Publication masthead and navigation */
+.ba-header { position:sticky; top:0; z-index:50; background:rgba(243,240,232,.96); border-bottom:1px solid var(--line); backdrop-filter:blur(14px); }
+.ba-header-inner { width:min(1440px,calc(100% - 64px)); height:78px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:36px; }
+.ba-wordmark { display:flex; align-items:center; gap:10px; text-decoration:none; font:500 27px var(--serif); letter-spacing:-.065em; white-space:nowrap; }
+.ba-wordmark-symbol { display:grid; place-items:center; width:31px; height:31px; background:var(--red); color:#fff; font:italic 22px var(--serif); letter-spacing:-.08em; }
+.ba-desktop-nav { display:flex; align-items:center; gap:34px; margin-left:auto; }
+.ba-nav-link { position:relative; color:var(--muted); font-size:10px; font-weight:700; letter-spacing:.13em; text-transform:uppercase; text-decoration:none; }
+.ba-nav-link:hover,.ba-nav-link.is-active { color:var(--red); }
+.ba-nav-link.is-active:after { content:""; position:absolute; left:0; right:0; bottom:-10px; height:1px; background:var(--red); }
+.ba-header-actions { display:flex; align-items:center; gap:18px; }
+.ba-icon-button,.ba-avatar-button,.ba-mobile-toggle { display:grid; place-items:center; width:35px; height:35px; border:1px solid var(--line); background:transparent; color:var(--ink); cursor:pointer; }
+.ba-write-link { display:inline-flex; align-items:center; gap:9px; padding:12px 15px; background:var(--ink); color:var(--paper); font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; text-decoration:none; transition:background .2s; }
+.ba-write-link:hover { background:var(--red); }
+.ba-login-link { color:var(--ink); font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; text-decoration:none; }
+.ba-avatar-button { overflow:hidden; border-radius:50%; background:var(--acid); color:var(--ink); font-weight:700; }
+.ba-avatar-button img { width:100%; height:100%; object-fit:cover; }
+.ba-profile-wrap { position:relative; }
+.ba-profile-menu { position:absolute; right:0; top:45px; width:220px; padding:8px 0; background:var(--paper-bright); border:1px solid var(--line); box-shadow:0 15px 45px #20221f18; }
+.ba-profile-heading { display:flex; flex-direction:column; gap:4px; padding:13px 16px; border-bottom:1px solid var(--line); margin-bottom:5px; }
+.ba-profile-heading strong { font:500 19px var(--serif); }
+.ba-profile-heading span { color:var(--muted); font-size:10px; overflow-wrap:anywhere; }
+.ba-profile-menu a,.ba-profile-menu button { display:block; width:100%; padding:10px 16px; text-align:left; color:var(--ink); font-size:11px; text-decoration:none; background:none; border:0; cursor:pointer; }
+.ba-profile-menu a:hover,.ba-profile-menu button:hover { color:var(--red); background:#b744320c; }
+.ba-profile-menu button { border-top:1px solid var(--line); margin-top:5px; color:var(--red); }
+.ba-mobile-toggle,.ba-mobile-nav { display:none; }
+html.dark .ba-header { background:rgba(23,24,21,.96); border-color:#44443c; }
+html.dark .ba-wordmark,html.dark .ba-nav-link,html.dark .ba-icon-button,html.dark .ba-avatar-button,html.dark .ba-login-link { color:#f2efe6; }
+html.dark .ba-profile-menu { background:#20211d; border-color:#44443c; }
+html.dark .ba-profile-menu a,html.dark .ba-profile-menu button { color:#f2efe6; }
+@media(max-width:850px) {
+ .ba-header-inner { width:calc(100% - 36px); height:66px; }
+ .ba-desktop-nav,.ba-header-actions { display:none; }
+ .ba-mobile-toggle { display:grid; border:0; }
+ .ba-mobile-nav { display:flex; flex-direction:column; padding:8px 18px 22px; border-top:1px solid var(--line); background:var(--paper); }
+ .ba-mobile-nav a,.ba-mobile-nav button { display:flex; align-items:center; justify-content:space-between; padding:15px 0; border-bottom:1px solid var(--line); color:var(--ink); background:none; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; text-decoration:none; }
+ .ba-mobile-nav button { justify-content:flex-start; color:var(--red); border:0; }
+ html.dark .ba-mobile-nav { background:#171815; border-color:#44443c; }
+ html.dark .ba-mobile-nav a,html.dark .ba-mobile-nav button { color:#f2efe6; border-color:#44443c; }
+}
