@@ -33,12 +33,12 @@ function App() {
         <Route path="/edit-blog/:id" element={<ProtectedRoute><EditBlog /></ProtectedRoute>} />
         <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
-        <Route path="/profile/:userId" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
-        <Route path="/saved-articles" element={<SavedArticles />} />
-        <Route path="/bookmarks" element={<Bookmarks />} />
-        <Route path="/reading-history" element={<ReadingHistory />} />
-        <Route path="/drafts" element={<Drafts />} />
-        <Route path="/edit-profile" element={<EditProfile />} />
+        <Route path="/profile/:userId" element={<Profile />} />
+        <Route path="/saved-articles" element={<ProtectedRoute><SavedArticles /></ProtectedRoute>} />
+        <Route path="/bookmarks" element={<ProtectedRoute><Bookmarks /></ProtectedRoute>} />
+        <Route path="/reading-history" element={<ProtectedRoute><ReadingHistory /></ProtectedRoute>} />
+        <Route path="/drafts" element={<ProtectedRoute><Drafts /></ProtectedRoute>} />
+        <Route path="/edit-profile" element={<ProtectedRoute><EditProfile /></ProtectedRoute>} />
       </Route>
 
       <Route path="/login" element={<Login />} />

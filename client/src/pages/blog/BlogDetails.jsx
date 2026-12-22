@@ -81,9 +81,7 @@ function BlogDetails() {
 
     setBlog((prev) => ({
       ...prev,
-      likes: Array(
-        response.data.likes
-      ).fill("liked"),
+      likes: response.data.data.likes,
     }));
 
     toast.success(

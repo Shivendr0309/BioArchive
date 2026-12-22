@@ -182,44 +182,10 @@ const getAllBlogs = async (req, res) => {
     }
 
     const search = rawSearch.trim();
-    const regexCharacters = ".*+?^${}()|[]" + String.fromCharCode(92);
-    const safeSearch = [...search]
-      .map((char) => regexCharacters.includes(char) ? String.fromCharCode(92) + char : char)
-      .join("");
-
-const searchFilter = {
-  status: "published",
-
-  $or: [
-    {
-      title: {
-        $regex: safeSearch,
-        $options: "i",
-      },
-    },
-    {
-      content: {
-        $regex: safeSearch,
-        $options: "i",
-      },
-    },
-    {
-      tags: {
-        $regex: safeSearch,
-        $options: "i",
-      },
-    },
-    {
-      category: {
-        $regex: safeSearch,
-        $options: "i",
-      },
-    },
-  ],
-};
-// ==========================
-// Get Latest Blog
-// ==========================
+    const searchFilter = {
+      status: "published",
+      ...(search ? { $text: { $search: search } } : {}),
+    };
 
     // Sorting
     const sortOption =
@@ -512,28 +478,16 @@ const getBlogsByUser = async (req, res) => {
 // ==========================
 const toggleLikeBlog = async (req, res) => {
   try {
-    const blog = await Blog.findById(req.params.id);
+    const userId = req.user._id;
+    const filter = { _id: req.params.id, status: "published" };
 
-    if (!blog || blog.status !== "published") {
-      return res.status(404).json({
-        success: false,
-        message: "Blog not found",
-      });
-    }
-
-    const userId = req.user._id.toString();
-
-    const alreadyLiked = blog.likes.some(
-      (id) => id.toString() === userId
+    let blog = await Blog.findOneAndUpdate(
+      { ...filter, likes: userId },
+      { $pull: { likes: userId } },
+      { new: true }
     );
 
-    if (alreadyLiked) {
-      blog.likes = blog.likes.filter(
-        (id) => id.toString() !== userId
-      );
-
-      await blog.save();
-
+    if (blog) {
       return res.status(200).json({
         success: true,
         message: "Blog unliked successfully",
@@ -542,9 +496,24 @@ const toggleLikeBlog = async (req, res) => {
       });
     }
 
-    blog.likes.push(userId);
+    blog = await Blog.findOneAndUpdate(
+      { ...filter, likes: { $ne: userId } },
+      { $addToSet: { likes: userId } },
+      { new: true }
+    );
 
-    await blog.save();
+    if (!blog) {
+      const existing = await Blog.findById(req.params.id);
+      if (!existing || existing.status !== "published") {
+        return res.status(404).json({ success: false, message: "Blog not found" });
+      }
+      return res.status(200).json({
+        success: true,
+        message: "Blog is already liked",
+        totalLikes: existing.likes.length,
+        data: existing,
+      });
+    }
 
     return res.status(200).json({
       success: true,
@@ -553,12 +522,8 @@ const toggleLikeBlog = async (req, res) => {
       data: blog,
     });
   } catch (error) {
-    console.error(error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    console.error("Toggle blog like failed:", error.message);
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
   }
 };
 

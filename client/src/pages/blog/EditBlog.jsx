@@ -18,7 +18,11 @@ function EditBlog() {
 
   useEffect(() => {
     fetchBlog();
-  }, []);
+  }, [id]);
+
+  useEffect(() => () => {
+    if (preview.startsWith("blob:")) URL.revokeObjectURL(preview);
+  }, [preview]);
 
   const fetchBlog = async () => {
     try {
@@ -26,7 +30,7 @@ function EditBlog() {
         `${
           import.meta.env.VITE_API_URL ||
           "http://localhost:5000"
-        }/api/blogs/${id}`
+        }/api/blogs/my/${id}`
       );
 
       const blog = response.data.data;

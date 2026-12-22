@@ -16,7 +16,7 @@ const blogSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-blogSchema.index({ title: "text", content: "text" });
+blogSchema.index({ title: "text", content: "text", category: "text", tags: "text" });
 blogSchema.index({ author: 1, createdAt: -1 });
 blogSchema.index({ status: 1, createdAt: -1 });
 blogSchema.index({ category: 1, createdAt: -1 });

@@ -15,8 +15,26 @@ export function AuthProvider({ children }) {
     }
 
     if (savedUser) {
-      setUser(JSON.parse(savedUser));
+      try {
+        setUser(JSON.parse(savedUser));
+      } catch {
+        localStorage.removeItem("user");
+        localStorage.removeItem("token");
+        setToken(null);
+        setUser(null);
+      }
     }
+  }, []);
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      setToken(null);
+      setUser(null);
+    };
+    window.addEventListener("bioarchive:unauthorized", handleUnauthorized);
+    return () => window.removeEventListener("bioarchive:unauthorized", handleUnauthorized);
   }, []);
 
   const login = (jwtToken, userData) => {

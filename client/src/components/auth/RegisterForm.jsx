@@ -146,6 +146,8 @@ dark:focus:bg-slate-900
                 setPassword(e.target.value)
               }
               placeholder="Create a password"
+              minLength={12}
+              maxLength={72}
               required
               className="
                 w-full
@@ -206,6 +208,8 @@ dark:focus:bg-slate-900
                 )
               }
               placeholder="Confirm password"
+              minLength={12}
+              maxLength={72}
               required
               className="
                 w-full
