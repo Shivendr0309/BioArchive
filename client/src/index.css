@@ -734,3 +734,170 @@ html.dark .dark\:text-slate-300 {
 html.dark .dark\:text-slate-400 {
   color: #a1a1aa !important;
 }
+
+
+/* =========================================================
+   Mobile layout fixes — preserve the existing desktop design
+   ========================================================= */
+@media (max-width: 640px) {
+  html, body, #root {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  body {
+    font-size: 15px;
+  }
+
+  /* Prevent long text, grids and media from forcing horizontal scroll. */
+  main, main > *, section, article, form, nav {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  img, video, iframe, canvas, svg {
+    max-width: 100%;
+  }
+
+  /* Compact page gutters without changing desktop spacing. */
+  main .max-w-7xl,
+  main .max-w-6xl,
+  main .max-w-5xl {
+    width: 100%;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  /* Scale oversized headings down for phone widths. */
+  main h1 {
+    font-size: clamp(2rem, 9vw, 2.8rem) !important;
+    line-height: 1.08 !important;
+    overflow-wrap: anywhere;
+  }
+
+  main h2 {
+    font-size: clamp(1.45rem, 6.5vw, 2rem);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  main h3 {
+    overflow-wrap: anywhere;
+  }
+
+  /* Make card layouts use the full available width. */
+  main .grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  article.group,
+  .app-card {
+    width: 100%;
+    min-width: 0;
+    border-radius: 18px !important;
+  }
+
+  article.group > div:last-child {
+    padding: 1rem;
+  }
+
+  /* Keep metadata and action rows from spilling off-screen. */
+  main .flex.items-center.justify-between,
+  main .flex.flex-wrap.items-center.justify-between {
+    flex-wrap: wrap;
+    gap: .75rem;
+  }
+
+  main button,
+  main a[class*="px-5"],
+  main a[class*="px-6"] {
+    max-width: 100%;
+  }
+
+  /* Search/filter controls and forms should stack cleanly. */
+  main input,
+  main textarea,
+  main select {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 16px;
+  }
+
+  main form {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  /* Reading and editor surfaces. */
+  .ProseMirror {
+    min-height: 280px;
+    overflow-wrap: anywhere;
+  }
+
+  .prose,
+  [class*="prose"] {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .prose img,
+  [class*="prose"] img {
+    height: auto;
+    max-width: 100%;
+  }
+
+  /* Navbar and mobile menu. */
+  header.sticky > div {
+    height: 62px;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  header.sticky a:first-child span {
+    font-size: 1.45rem;
+  }
+
+  header.sticky > div > button {
+    flex: 0 0 40px;
+  }
+
+  header.sticky > div + div {
+    max-height: calc(100dvh - 62px);
+    overflow-y: auto;
+  }
+
+  /* Avoid oversized vertical gaps on narrow screens. */
+  main .space-y-16 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 2.5rem;
+  }
+
+  main .py-16 {
+    padding-top: 2.5rem;
+    padding-bottom: 2.5rem;
+  }
+
+  main .py-12 {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+  }
+
+  main .mt-16 {
+    margin-top: 2.5rem;
+  }
+
+  main .mt-10 {
+    margin-top: 1.75rem;
+  }
+}
+
+/* Small tablets: keep two-column layouts only when there is room. */
+@media (min-width: 641px) and (max-width: 900px) {
+  main .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  main h1 {
+    font-size: clamp(2.5rem, 6vw, 3.75rem);
+  }
+}
