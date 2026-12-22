@@ -6,7 +6,7 @@ function AuthLayout({
   children,
 }) {
   return (
-    <div className="ba-auth min-h-screen bg-gray-50 dark:bg-slate-950">
+    <div className="min-h-screen bg-gray-50 dark:bg-slate-950">
      <div className="mx-auto flex min-h-screen max-w-screen-2xl items-center px-6 py-10">
         <div className="grid w-full gap-8 lg:grid-cols-2">
           {/* Left Banner */}

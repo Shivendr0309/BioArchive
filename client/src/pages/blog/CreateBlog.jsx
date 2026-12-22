@@ -147,11 +147,11 @@ formData.append(
   };
 
   return (
-    <div className="ba-editor-page min-h-screen bg-gray-50 py-10 dark:bg-slate-950">
+    <div className="min-h-screen bg-gray-50 py-10 dark:bg-slate-950">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
 
-        <div className="ba-editor-heading mb-10 text-center">
+        <div className="mb-10 text-center">
           <p className="text-sm font-semibold uppercase tracking-widest text-indigo-600">
             BioArchive
           </p>
